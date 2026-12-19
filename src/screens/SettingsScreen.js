@@ -186,8 +186,13 @@ export default function SettingsScreen({ navigation }) {
           </TouchableOpacity>
           <SettingsRow icon="cash-outline" label="Monthly Income" value={formatCurrency(user?.profile?.monthlyIncome || 0, currency)} />
           <SettingsRow icon="trending-up-outline" label="Current Savings" value={formatCurrency(user?.profile?.savings || 0, currency)} />
-          <TouchableOpacity onPress={() => navigation.navigate('FinancialSetup')} style={styles.editProfileBtn}>
-            <Text style={styles.editProfileBtnText}>Update Financial Info & Statement</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('FinancialSetup', { initialStep: 5 })} style={styles.settingsBtn}>
+            <Ionicons name="document-attach-outline" size={20} color={COLORS.primaryDark} />
+            <Text style={styles.settingsBtnText}>Upload Bank Statement (PDF)</Text>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('FinancialSetup', { initialStep: 0 })} style={styles.editProfileBtn}>
+            <Text style={styles.editProfileBtnText}>Update Financial Info</Text>
           </TouchableOpacity>
         </SettingsSection>
 

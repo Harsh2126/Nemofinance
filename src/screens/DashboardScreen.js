@@ -6,6 +6,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import Svg, { Circle, G } from 'react-native-svg';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../utils/theme';
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
@@ -27,6 +28,103 @@ const INSIGHTS = [
     ? `Your savings stand at ${formatCurrency(p.savings, curr)}. Nice steady progress!`
     : null,
 ];
+
+const DonutChart = ({ data, total, currency, size = 204 }) => {
+  if (!data.length || total <= 0) return null;
+  const strokeWidth = 28;
+  const radius = (size - strokeWidth) / 2 - 4;
+  const cx = size / 2;
+  const cy = size / 2;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <View style={donutStyles.wrap}>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={size} height={size}>
+          <G rotation="-90" origin={`${cx},${cy}`}>
+            <Circle
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              stroke={COLORS.background}
+              strokeWidth={strokeWidth}
+            />
+            {data.map((item) => {
+              const pct = item.value / total;
+              const dash = pct * circumference;
+              const gap = circumference - dash;
+              const el = (
+                <Circle
+                  key={item.key}
+                  cx={cx}
+                  cy={cy}
+                  r={radius}
+                  fill="none"
+                  stroke={item.color}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={`${dash} ${gap}`}
+                  strokeDashoffset={-offset * circumference}
+                  strokeLinecap="butt"
+                />
+              );
+              offset += pct;
+              return el;
+            })}
+          </G>
+        </Svg>
+        <View style={donutStyles.center} pointerEvents="none">
+          <Text style={donutStyles.centerLabel}>Total spent</Text>
+          <Text style={donutStyles.centerValue} numberOfLines={1} adjustsFontSizeToFit>
+            {formatCurrency(total, currency)}
+          </Text>
+          <Text style={donutStyles.centerSub}>{data.length} {data.length === 1 ? 'category' : 'categories'}</Text>
+        </View>
+      </View>
+
+      <View style={donutStyles.legend}>
+        {data.map((item) => {
+          const pct = ((item.value / total) * 100).toFixed(0);
+          return (
+            <View key={item.key} style={donutStyles.legendItem}>
+              <View style={[donutStyles.dot, { backgroundColor: item.color }]} />
+              <Text style={donutStyles.legendName} numberOfLines={1}>
+                {getCategoryEmoji(item.key)} {item.name}
+              </Text>
+              <Text style={donutStyles.legendAmt}>{formatCurrency(item.value, currency)}</Text>
+              <Text style={donutStyles.legendPct}>{pct}%</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+};
+
+const donutStyles = StyleSheet.create({
+  wrap: { alignItems: 'center', gap: SPACING.md },
+  center: {
+    position: 'absolute',
+    width: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centerLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 2 },
+  centerValue: { color: COLORS.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  centerSub: { color: COLORS.primaryDark, fontSize: 10, fontWeight: '700', marginTop: 2 },
+  legend: { width: '100%', gap: 8 },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5, flexShrink: 0 },
+  legendName: { flex: 1, color: COLORS.text, fontSize: 13, fontWeight: '700' },
+  legendAmt: { color: COLORS.text, fontSize: 13, fontWeight: '800', flexShrink: 0 },
+  legendPct: { color: COLORS.textMuted, fontSize: 12, fontWeight: '700', width: 34, textAlign: 'right', flexShrink: 0 },
+});
 
 export default function DashboardScreen({ navigation }) {
   const { user, currency } = useAuth();
@@ -64,7 +162,6 @@ export default function DashboardScreen({ navigation }) {
   const categoryRows = Object.entries(displaySummary.byCategory || {})
     .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
     .map(([key, value]) => ({
       key,
       name: key.charAt(0).toUpperCase() + key.slice(1),
@@ -167,29 +264,14 @@ export default function DashboardScreen({ navigation }) {
             ))}
           </View>
 
-          {/* Kip-style "Where the month goes" category bars */}
+          {/* Kip-style Spending Doughnut Chart + all categories */}
           {categoryRows.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>
                 {periodLabel === 'This Month' ? 'Where the month goes' : 'Spending breakdown'}
               </Text>
               <GradientCard style={styles.breakdownCard}>
-                {categoryRows.map((row) => {
-                  const pct = totalCatSpend > 0 ? Math.min(100, (row.value / totalCatSpend) * 100) : 0;
-                  return (
-                    <View key={row.key} style={styles.catRow}>
-                      <View style={styles.catRowTop}>
-                        <Text style={styles.catRowLabel}>{getCategoryEmoji(row.key)} {row.name}</Text>
-                        <Text style={styles.catRowValue}>
-                          {formatCurrency(row.value, currency)}  <Text style={styles.catRowPct}>{pct.toFixed(0)}%</Text>
-                        </Text>
-                      </View>
-                      <View style={styles.catBarBg}>
-                        <View style={[styles.catBarFill, { width: `${pct}%`, backgroundColor: row.color }]} />
-                      </View>
-                    </View>
-                  );
-                })}
+                <DonutChart data={categoryRows} total={totalCatSpend} currency={currency} />
               </GradientCard>
             </View>
           )}

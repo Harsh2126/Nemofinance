@@ -36,14 +36,24 @@ const DEFAULT_EXPENSES = {
   friends: '', gifts: '', other: '',
 };
 
+const formatFileSize = (bytes) => {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
 const toStr = (val) => (val !== undefined && val !== null && val !== 0 ? String(val) : '');
 
-export default function FinancialSetupScreen({ navigation }) {
+export default function FinancialSetupScreen({ navigation, route }) {
   const { user, currency, currencySymbol, updateProfile } = useAuth();
   const { refreshAll } = useFinance();
   const isEditingExisting = Boolean(user?.profile?.onboardingCompleted);
   const existing = user?.profile || {};
-  const [step, setStep] = useState(0);
+  const startStep = typeof route?.params?.initialStep === 'number'
+    ? Math.max(0, Math.min(TOTAL_STEPS - 1, route.params.initialStep))
+    : 0;
+  const [step, setStep] = useState(startStep);
   const [loading, setLoading] = useState(false);
   const [uploadLoading, setUploadLoading] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
@@ -51,7 +61,7 @@ export default function FinancialSetupScreen({ navigation }) {
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [pdfPassword, setPdfPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const progressAnim = useRef(new Animated.Value(1 / TOTAL_STEPS)).current;
+  const progressAnim = useRef(new Animated.Value((startStep + 1) / TOTAL_STEPS)).current;
 
   const [profile, setProfile] = useState({
     age: existing.age || '',
@@ -98,16 +108,23 @@ export default function FinancialSetupScreen({ navigation }) {
     }
   };
 
-  const handleUpload = async () => {
+  const handlePickPdf = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf' });
-      if (result.canceled) return;
-      setPendingFile(result.assets[0]);
-      setUploadLoading(true);
-      await uploadFile(result.assets[0], '');
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      setPendingFile(asset);
+      setUploadResult(null);
+      setPdfPassword('');
+      setPasswordError('');
     } catch (err) {
-      setUploadLoading(false);
+      Alert.alert('Error', 'Could not pick PDF file. Please try again.');
     }
+  };
+
+  const handleContinueWithPdf = async () => {
+    if (!pendingFile) return;
+    await uploadFile(pendingFile, '');
   };
 
   const uploadFile = async (file, password) => {
@@ -266,30 +283,68 @@ export default function FinancialSetupScreen({ navigation }) {
               <Text style={styles.sectionTitle}>Bank Statement Upload</Text>
               <Text style={styles.hint}>Upload your latest PDF statement. Password-protected PDFs are supported too.</Text>
 
-              <TouchableOpacity style={styles.uploadBox} onPress={handleUpload} disabled={uploadLoading}>
-                {uploadLoading ? (
+              {uploadLoading ? (
+                <View style={styles.uploadBox}>
+                  <ActivityIndicator color={COLORS.primaryDark} size="large" />
+                  <Text style={styles.uploadSuccessText}>Reading your statement...</Text>
+                  {pendingFile?.name ? (
+                    <Text style={styles.uploadMeta} numberOfLines={2}>{pendingFile.name}</Text>
+                  ) : null}
+                </View>
+              ) : uploadResult ? (
+                <View style={styles.selectedPdfCard}>
                   <View style={styles.uploadSuccess}>
-                    <ActivityIndicator color={COLORS.primaryDark} size="large" />
-                    <Text style={styles.uploadMeta}>Reading your statement...</Text>
-                  </View>
-                ) : uploadResult ? (
-                  <View style={styles.uploadSuccess}>
-                    <Ionicons name="checkmark-circle" size={48} color={COLORS.success} />
+                    <Ionicons name="checkmark-circle" size={44} color={COLORS.success} />
                     <Text style={styles.uploadSuccessText}>{uploadResult.total} transactions extracted</Text>
+                    {pendingFile?.name ? (
+                      <Text style={styles.pdfNameText} numberOfLines={2}>📄 {pendingFile.name}</Text>
+                    ) : null}
                     <Text style={styles.uploadMeta}>
                       Income: {formatCurrency(uploadResult.income, currency)} • Expenses: {formatCurrency(uploadResult.expenses, currency)}
                     </Text>
                   </View>
-                ) : (
-                  <>
-                    <View style={styles.uploadIconWrap}>
-                      <Ionicons name="document-attach-outline" size={32} color={COLORS.primaryDark} />
+                  <TouchableOpacity onPress={handlePickPdf} style={styles.changePdfBtn}>
+                    <Ionicons name="swap-horizontal" size={16} color={COLORS.primaryDark} />
+                    <Text style={styles.changePdfText}>Choose different PDF</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : pendingFile ? (
+                <View style={styles.selectedPdfCard}>
+                  <View style={styles.pdfPreviewRow}>
+                    <View style={styles.pdfIconWrap}>
+                      <Ionicons name="document-text" size={26} color={COLORS.primaryDark} />
                     </View>
-                    <Text style={styles.uploadText}>Tap to upload PDF bank statement</Text>
-                    <Text style={styles.uploadHint}>Max 15MB • Unlocked or password-protected PDF</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                    <View style={styles.pdfInfo}>
+                      <Text style={styles.pdfLabel}>SELECTED PDF</Text>
+                      <Text style={styles.pdfNameText} numberOfLines={2}>
+                        {pendingFile.name || 'statement.pdf'}
+                      </Text>
+                      {pendingFile.size ? (
+                        <Text style={styles.pdfSizeText}>{formatFileSize(pendingFile.size)}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <PrimaryButton
+                    title="Continue with this PDF"
+                    onPress={handleContinueWithPdf}
+                    style={styles.continuePdfBtn}
+                  />
+
+                  <TouchableOpacity onPress={handlePickPdf} style={styles.changePdfBtn}>
+                    <Ionicons name="swap-horizontal" size={16} color={COLORS.primaryDark} />
+                    <Text style={styles.changePdfText}>Choose different PDF</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.uploadBox} onPress={handlePickPdf} disabled={uploadLoading}>
+                  <View style={styles.uploadIconWrap}>
+                    <Ionicons name="document-attach-outline" size={32} color={COLORS.primaryDark} />
+                  </View>
+                  <Text style={styles.uploadText}>Tap to upload PDF bank statement</Text>
+                  <Text style={styles.uploadHint}>Max 15MB • Unlocked or password-protected PDF</Text>
+                </TouchableOpacity>
+              )}
 
               <Text style={styles.orText}>— or continue without uploading —</Text>
             </View>
@@ -315,6 +370,9 @@ export default function FinancialSetupScreen({ navigation }) {
         <View style={styles.pwdOverlay}>
           <View style={styles.pwdBox}>
             <Text style={styles.pwdTitle}>🔒 Password Protected PDF</Text>
+            {pendingFile?.name ? (
+              <Text style={styles.pwdFileName} numberOfLines={2}>📄 {pendingFile.name}</Text>
+            ) : null}
             <Text style={styles.pwdSubtitle}>{passwordError || 'Enter your bank statement password'}</Text>
             <Text style={styles.pwdHint}>Usually your Date of Birth (e.g. 01011990) or mobile number</Text>
             <TextInput
@@ -483,6 +541,52 @@ const styles = StyleSheet.create({
   uploadSuccess: { alignItems: 'center', gap: SPACING.sm },
   uploadSuccessText: { color: COLORS.primaryDark, fontSize: 16, fontWeight: '800' },
   uploadMeta: { color: COLORS.textSecondary, fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  selectedPdfCard: {
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md + 2,
+    backgroundColor: COLORS.mintSoft,
+    marginVertical: SPACING.md,
+    gap: SPACING.sm + 2,
+  },
+  pdfPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm + 2,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+  },
+  pdfIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: RADIUS.sm + 2,
+    backgroundColor: COLORS.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  pdfInfo: { flex: 1, minWidth: 0 },
+  pdfLabel: { color: COLORS.primaryDark, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 2 },
+  pdfNameText: { color: COLORS.text, fontSize: 14, fontWeight: '700' },
+  pdfSizeText: { color: COLORS.textMuted, fontSize: 12, marginTop: 2, fontWeight: '600' },
+  continuePdfBtn: { width: '100%' },
+  changePdfBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  changePdfText: { color: COLORS.primaryDark, fontSize: 14, fontWeight: '800' },
+  pwdFileName: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginBottom: 6 },
   orText: { color: COLORS.textMuted, textAlign: 'center', fontSize: 13, marginTop: SPACING.xs },
   navRow: { marginTop: SPACING.lg },
   navBtn: { width: '100%' },
