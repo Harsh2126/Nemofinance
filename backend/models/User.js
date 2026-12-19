@@ -1,0 +1,50 @@
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  email: { type: String, required: true, unique: true, lowercase: true },
+  password: { type: String, required: true },
+  currency: { type: String, default: 'GBP', uppercase: true, trim: true },
+  avatar: { type: String, default: null },
+  createdAt: { type: Date, default: Date.now },
+  profile: {
+    age: String,
+    employmentStatus: String,
+    occupation: String,
+    monthlyIncome: { type: Number, default: 0 },
+    annualIncome: { type: Number, default: 0 },
+    primaryIncomeSource: String,
+    additionalIncomeSources: [String],
+    payFrequency: String,
+    expenses: {
+      rent: { type: Number, default: 0 },
+      groceries: { type: Number, default: 0 },
+      food: { type: Number, default: 0 },
+      transportation: { type: Number, default: 0 },
+      travel: { type: Number, default: 0 },
+      utilities: { type: Number, default: 0 },
+      shopping: { type: Number, default: 0 },
+      entertainment: { type: Number, default: 0 },
+      subscriptions: { type: Number, default: 0 },
+      healthcare: { type: Number, default: 0 },
+      friends: { type: Number, default: 0 },
+      gifts: { type: Number, default: 0 },
+      other: { type: Number, default: 0 },
+    },
+    savings: { type: Number, default: 0 },
+    existingDebt: { type: Number, default: 0 },
+    monthlyDebtRepayments: { type: Number, default: 0 },
+    financialGoals: [String],
+    financialChallenges: [String],
+    onboardingCompleted: { type: Boolean, default: false },
+  },
+  notificationPreferences: {
+    budgetReminders: { type: Boolean, default: true },
+    savingsReminders: { type: Boolean, default: true },
+    spendingAlerts: { type: Boolean, default: true },
+    monthlySummary: { type: Boolean, default: true },
+  },
+  pushToken: { type: String, default: null },
+});
+
+module.exports = mongoose.model('User', userSchema);
