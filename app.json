@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/nemo-wave.jpg",
-      "resizeMode": "contain",
-      "backgroundColor": "#F6F1EA"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.nemo.finance",
@@ -38,6 +33,15 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F1EA"
+        }
+      ],
       "expo-document-picker",
       [
         "expo-notifications",
@@ -46,7 +50,8 @@
           "color": "#00C9B7"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font"
     ]
   }
 }
